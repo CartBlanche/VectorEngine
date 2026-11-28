@@ -51,6 +51,12 @@ public class MenuStyle
     /// <summary>The text of the slow loading screen. A function, so it follows a change of language.</summary>
     public Func<string> LoadingText { get; set; } = () => "Loading...";
 
+    /// <summary>
+    /// Draws the slow loading screen for a load made in steps (<see cref="LoadingScreen.Load(ScreenManager, System.Collections.Generic.IReadOnlyList{Action}, bool)"/>):
+    /// the screen manager, how far the load has got (0 to 1) and the screen's fade (0 to 1). When null, the loading text is drawn.
+    /// </summary>
+    public Action<ScreenManager, float, float> LoadingDraw { get; set; }
+
     /// <summary>The colour of a message box's outline.</summary>
     public Func<Color> MessageBoxBorderColor { get; set; } = () => Color.Blue;
 }

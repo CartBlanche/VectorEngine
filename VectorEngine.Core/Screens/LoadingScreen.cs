@@ -9,6 +9,7 @@
 
 #region Using Statements
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using VectorEngine.Audio;
@@ -42,6 +43,28 @@ namespace VectorEngine.Screens
         bool loadingIsSlow;
         bool otherScreensAreGone;
         EventHandler<EventArgs> loadNextScreen;
+        IReadOnlyList<Action> steps;
+        int stepsDone;
+        bool stepsFinished;
+
+        #endregion
+
+        #region Progress
+
+        /// <summary>
+        /// How far a load made with the steps overload has got, 0 to 1: the share of its steps that have finished.
+        /// It is 0 for a load made with a single callback, which cannot report any.
+        /// </summary>
+        public float Progress => steps == null || steps.Count == 0 ? 0f : (float)stepsDone / steps.Count;
+
+        /// <summary>True when the load was given steps, so <see cref="Progress"/> means something.</summary>
+        public bool HasProgress => steps != null;
+
+        /// <summary>
+        /// Asked before each step: while it returns true the load waits (a frame is drawn, no step runs).
+        /// For a game's own tools, such as holding the screen still for a picture.
+        /// </summary>
+        public Func<bool> KeepWaiting { get; set; }
 
         #endregion
 
@@ -79,6 +102,27 @@ namespace VectorEngine.Screens
         }
 
 
+        /// <summary>
+        /// Activates the loading screen for a load that comes in steps. Once the other screens are gone, one step runs
+        /// on each update, and a frame is drawn between them, so the screen can show how far the load has got
+        /// (<see cref="Progress"/>, and <see cref="MenuStyle.LoadingDraw"/> to draw it). The last step adds the next screen.
+        /// </summary>
+        public static LoadingScreen Load(ScreenManager screenManager,
+                                         IReadOnlyList<Action> steps,
+                                         bool loadingIsSlow)
+        {
+            foreach (GameScreen screen in screenManager.GetScreens())
+                screen.ExitScreen();
+
+            LoadingScreen loadingScreen = new LoadingScreen();
+            loadingScreen.loadingIsSlow = loadingIsSlow;
+            loadingScreen.steps = steps;
+
+            screenManager.AddScreen(loadingScreen);
+            return loadingScreen;
+        }
+
+
         #endregion
 
         #region Update and Draw
@@ -94,7 +138,21 @@ namespace VectorEngine.Screens
 
             // If all the previous screens have finished transitioning
             // off, it is time to actually perform the load.
-            if (otherScreensAreGone)
+            if (otherScreensAreGone && steps != null)
+            {
+                if (stepsFinished)
+                {
+                    // the frame with the full bar has been drawn
+                    ScreenManager.RemoveScreen(this);
+                }
+                else if (KeepWaiting == null || !KeepWaiting())
+                {
+                    if (stepsDone < steps.Count)
+                        steps[stepsDone++]();
+                    stepsFinished = stepsDone >= steps.Count;
+                }
+            }
+            else if (otherScreensAreGone)
             {
                 ScreenManager.RemoveScreen(this);
 
@@ -125,7 +183,12 @@ namespace VectorEngine.Screens
             // second while returning from the game to the menus. This parameter
             // tells us how long the loading is going to take, so we know whether
             // to bother drawing the message.
-            if (loadingIsSlow)
+            if (loadingIsSlow && steps != null && ScreenManager.MenuStyle.LoadingDraw != null)
+            {
+                // the game draws the bar itself (this screen's fade is the alpha)
+                ScreenManager.MenuStyle.LoadingDraw(ScreenManager, Progress, TransitionAlpha);
+            }
+            else if (loadingIsSlow)
             {
 				var message = ScreenManager.MenuStyle.LoadingText();
                 // Center the text in the viewport.
