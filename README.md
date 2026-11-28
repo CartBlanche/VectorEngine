@@ -10,7 +10,7 @@
 
 A small [MonoGame](https://monogame.net) engine for neon vector-line games: line rendering with bloom, screens and menus, input and bindings, audio, settings, localization, particles, a world simulation and an optional LAN layer. It grew out of two games that now share it, and it is meant for future ones.
 
-Status: **0.1.0-preview**. It runs two shipped games on Desktop and Android. iOS, Windows and WebGL heads are not verified.
+Status: **0.1.0-preview**. It runs two shipped games on Desktop, Android. iOS & Windows. WebGL support coming soone.
 
 ## Games using VectorEngine
 
