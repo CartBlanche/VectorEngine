@@ -32,16 +32,6 @@ public class Particle
     public Vector2 Direction;
 
     /// <summary>
-    /// The minimum velocity of particle.
-    /// </summary>
-    float MinVelocity;
-
-    /// <summary>
-    /// The maximum velocity of particle.
-    /// </summary>
-    float MaxVelocity;
-
-    /// <summary>
     /// The velocity vector of particle.
     /// </summary>
     Vector2 Velocity;
