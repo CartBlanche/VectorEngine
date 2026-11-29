@@ -107,6 +107,21 @@ namespace VectorEngine.Input
         /// </summary>
         public bool CanFade { get; set; }
 
+        /// <summary>
+        /// False for a game, or a mode of one, that has no use for the right stick: it is not drawn and takes no touches.
+        /// </summary>
+        public bool RightStickEnabled
+        {
+            get => rightStickEnabled;
+            set
+            {
+                rightStickEnabled = value;
+                if (!value) rightId = -1;
+            }
+        }
+
+        private bool rightStickEnabled = true;
+
         /// <summary>How visible the controls are, 0 to 1.</summary>
         public float Opacity => fade.Opacity;
 
@@ -215,7 +230,7 @@ namespace VectorEngine.Input
                     leftOrigin = leftPosition = position;
                 }
             }
-            else if (rightId < 0)
+            else if (rightStickEnabled && rightId < 0)
             {
                 rightId = id;
                 rightOrigin = rightPosition = position;
@@ -287,7 +302,8 @@ namespace VectorEngine.Input
                 return;
 
             DrawStick(spriteBatch, layout.LeftStick, leftId, leftOrigin, leftPosition, visible);
-            DrawStick(spriteBatch, layout.RightStick, rightId, rightOrigin, rightPosition, visible);
+            if (rightStickEnabled)
+                DrawStick(spriteBatch, layout.RightStick, rightId, rightOrigin, rightPosition, visible);
             for (int i = 0; i < buttonIds.Length; i++)
             {
                 VirtualButton button = layout.Buttons[i];

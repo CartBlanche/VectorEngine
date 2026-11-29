@@ -116,6 +116,19 @@ namespace VectorEngine.Tests
         }
 
         [Fact]
+        public void With_the_right_stick_off_its_zone_aims_nothing_and_the_rest_still_works()
+        {
+            var pad = NewPad();
+            pad.RightStickEnabled = false;
+            Send(pad, Touch(1, TouchLocationState.Pressed, new Vector2(800f, 400f)),
+                      Touch(2, TouchLocationState.Pressed, ButtonA));
+            Send(pad, Touch(1, TouchLocationState.Moved, new Vector2(890f, 400f)));
+
+            Assert.Equal(Vector2.Zero, State(pad).ThumbSticks.Right);
+            Assert.True(State(pad).IsButtonDown(Buttons.A));
+        }
+
+        [Fact]
         public void The_real_gamepad_shows_through_where_no_finger_is()
         {
             var pad = NewPad();
