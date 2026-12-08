@@ -18,7 +18,7 @@
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="$(MonoGameVersion)">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="MonoGame.Xna.Framework.Net" Version="1.0.0-preview.1" />
+    <PackageReference Include="MonoGame.Xna.Framework.Net" Version="1.0.0-preview.2" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="VectorEngine.Tests" />

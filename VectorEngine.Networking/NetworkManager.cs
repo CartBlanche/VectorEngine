@@ -20,15 +20,11 @@ namespace VectorEngine.Networking
     /// </summary>
     public sealed class NetworkManager : IDisposable
     {
-        // seconds of unacknowledged reliable data before a peer is reported as stalled
-        public const double StallTimeout = 5.0;
-
         const int ReceiveBufferSize = 2048;
         const int MaxPacketsPerUpdate = 1000;
 
         readonly NetworkSession session;
         readonly PacketDispatcher dispatcher = new PacketDispatcher();
-        readonly HashSet<string> stalledPeers = new HashSet<string>();
         readonly byte[] receiveBuffer = new byte[ReceiveBufferSize];
 
         // events raised by the network thread, delivered by Update
@@ -49,6 +45,8 @@ namespace VectorEngine.Networking
             NetLog.Write("Session started, this machine is the " + (session.IsHost ? "host" : "client"));
             session.GamerJoined += OnGamerJoined;
             session.GamerLeft += OnGamerLeft;
+            session.GamerNotResponding += OnGamerNotResponding;
+            session.GamerResponding += OnGamerResponding;
             session.SessionEnded += OnSessionEnded;
         }
 
@@ -100,7 +98,17 @@ namespace VectorEngine.Networking
         public event Action<NetworkGamer> GamerJoined;
         public event Action<NetworkGamer> GamerLeft;
         public event Action SessionEnded;
+
+        /// <summary>
+        /// A peer has not been heard from for a while (the session's NotRespondingTimeout, 5 seconds by
+        /// default); the session drops them after about 9 seconds if they stay quiet.
+        /// </summary>
         public event Action<NetworkGamer> PeerStalled;
+
+        /// <summary>
+        /// A peer that was reported by <see cref="PeerStalled"/> is being heard from again
+        /// </summary>
+        public event Action<NetworkGamer> PeerResponding;
 
         /// <summary>
         /// Round trip time to a peer as measured by the session
@@ -203,7 +211,6 @@ namespace VectorEngine.Networking
             session.Update();
             ReceivePackets();
 
-            CheckStalledPeers();
             RaiseEvents();
         }
 
@@ -233,27 +240,6 @@ namespace VectorEngine.Networking
             }
         }
 
-        void CheckStalledPeers()
-        {
-            foreach (NetworkGamer peer in session.RemoteGamers)
-            {
-                if (peer.UnacknowledgedAge.TotalSeconds > StallTimeout)
-                {
-                    if (stalledPeers.Add(peer.GamerId))
-                    {
-                        NetLog.Write("No answer from " + peer.Gamertag + " for " +
-                            (int)StallTimeout + " seconds");
-                        if (PeerStalled != null)
-                            PeerStalled(peer);
-                    }
-                }
-                else
-                {
-                    stalledPeers.Remove(peer.GamerId);
-                }
-            }
-        }
-
         void RaiseEvents()
         {
             NetworkGamer gamer;
@@ -264,7 +250,6 @@ namespace VectorEngine.Networking
 
             while (leftQueue.TryDequeue(out gamer))
             {
-                stalledPeers.Remove(gamer.GamerId);
                 if (GamerLeft != null)
                     GamerLeft(gamer);
             }
@@ -299,6 +284,21 @@ namespace VectorEngine.Networking
             }
         }
 
+        // raised by the session from its Update, so on the game thread
+        void OnGamerNotResponding(object sender, GamerNotRespondingEventArgs e)
+        {
+            NetLog.Write("No answer from " + e.Gamer.Gamertag + " for " + (int)e.SilentFor.TotalSeconds + " seconds");
+            if (PeerStalled != null)
+                PeerStalled(e.Gamer);
+        }
+
+        void OnGamerResponding(object sender, GamerRespondingEventArgs e)
+        {
+            NetLog.Write(e.Gamer.Gamertag + " is answering again");
+            if (PeerResponding != null)
+                PeerResponding(e.Gamer);
+        }
+
         void OnSessionEnded(object sender, NetworkSessionEndedEventArgs e)
         {
             endReason = e.EndReason.ToString();
@@ -316,6 +316,8 @@ namespace VectorEngine.Networking
             disposed = true;
             session.GamerJoined -= OnGamerJoined;
             session.GamerLeft -= OnGamerLeft;
+            session.GamerNotResponding -= OnGamerNotResponding;
+            session.GamerResponding -= OnGamerResponding;
             session.SessionEnded -= OnSessionEnded;
             session.Dispose();
         }
